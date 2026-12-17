@@ -11,12 +11,17 @@ banka_vision/
 ├── windows端/      上位机（全景网页服务、检测代码、历史查看器）
 │   ├── 全景地图/    server.py、viewer.html、info.html、camera_server.py 等
 │   ├── 检测代码/    detect_cnn.py、breaker_cnn.pt 模型
-│   ├── 历史查看器.py  历史查看.bat
+│   └── 历史查看器.py  历史查看.bat
 ├── 板卡端/         板卡部署代码（Orange Pi 3B）
 │   ├── 全景地图/
 │   └── 检测代码/
 ├── 单片机端/       STM32 下位机固件（Keil 工程）
 │   └── 下位机2/程序/
+├── deploy/         systemd 服务文件（panorama、camera）
+├── docs/           流程图 + 训练说明
+│   ├── 系统功能流程图.png / 下位机流程图.png / 上位机流程图.png
+│   ├── 残差网络训练过程.png / 设备检测耗时对比.png
+│   └── 训练说明.md
 ├── 说明书.docx
 └── 技术文档.docx
 ```
@@ -49,3 +54,8 @@ banka_vision/
 - 全景底图（图片_无缝，约 273MB）未包含在本仓库，需另行放置。
 - 模型文件 `breaker_cnn.pt`（约 42MB）已包含。
 - 详细使用见 `说明书.docx`，技术设计见 `技术文档.docx`。
+
+## 版权声明
+
+本项目为职务发明成果，知识产权归**锡林郭勒供电公司阿巴嘎旗供电分公司**所有。未经授权，不得用于商业用途或对外传播。
+
