@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>变电设备检测数据查询</title>
+<style>
+  :root {
+    --bg:#080d16; --panel:rgba(18,24,38,.82); --border:rgba(110,150,220,.16);
+    --accent:#2b6cff; --cyan:#00d4ff; --text:#e6ecf5; --muted:#8a97ad;
+    --green:#27e0a0; --amber:#ffb340;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    background:
+      radial-gradient(1100px 520px at 75% -12%, rgba(43,108,255,.28), transparent 62%),
+      radial-gradient(900px 480px at 8% 112%, rgba(0,212,255,.16), transparent 60%),
+      var(--bg);
+    color:var(--text); min-height:100vh; padding:28px 32px 40px;
+  }
+  header.head { display:flex; align-items:baseline; gap:16px; margin-bottom:6px; }
+  .logo { font-size:26px; font-weight:700; letter-spacing:1px; }
+  .logo .dot { color:var(--cyan); }
+  .sub { font-size:12px; color:var(--muted); letter-spacing:3px; text-transform:uppercase; }
+  .filters { display:flex; flex-wrap:wrap; align-items:flex-end; gap:18px; margin:22px 0 18px; }
+  .field { display:flex; flex-direction:column; gap:7px; }
+  .field label { font-size:12px; color:var(--muted); letter-spacing:1px; }
+  .field select {
+    min-width:220px; padding:10px 14px; background:var(--panel); color:var(--text);
+    border:1px solid var(--border); border-radius:10px; font-size:14px; outline:none; cursor:pointer;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .field select:hover, .field select:focus { border-color:var(--cyan); box-shadow:0 0 0 3px rgba(0,212,255,.12); }
+  .toggle { display:flex; align-items:center; gap:8px; padding:10px 16px; background:var(--panel);
+    border:1px solid var(--border); border-radius:10px; cursor:pointer; font-size:13px; color:var(--text);
+    user-select:none; transition:border-color .2s; }
+  .toggle:hover { border-color:var(--cyan); }
+  .toggle input { accent-color:var(--cyan); width:16px; height:16px; cursor:pointer; }
+  .range-inputs { display:flex; align-items:center; gap:8px; }
+  .range-inputs select { min-width:110px; }
+  .range-inputs span { color:var(--muted); font-size:13px; }
+  .stat { margin-left:auto; font-size:13px; color:var(--muted); padding:10px 16px; background:var(--panel);
+    border:1px solid var(--border); border-radius:10px; }
+  .stat b { color:var(--cyan); font-weight:600; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; backdrop-filter:blur(14px);
+    overflow:hidden; box-shadow:0 18px 50px rgba(0,0,0,.35); margin-bottom:18px; }
+  .card-head { padding:16px 20px; display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--border); background:linear-gradient(90deg, rgba(43,108,255,.12), transparent); }
+  .card-head .t { font-size:15px; font-weight:600; }
+  .card-head .t::before { content:"▍"; color:var(--cyan); margin-right:8px; }
+  .card-head .hint { font-size:12px; color:var(--muted); }
+  .card-body { padding:14px 16px 18px; }
+
+  .dev-card { border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:14px; background:rgba(10,15,26,.5); }
+  .dev-card:last-child { margin-bottom:0; }
+  .dc-head { display:flex; align-items:center; justify-content:space-between; padding:11px 16px;
+    border-bottom:1px solid var(--border); background:linear-gradient(90deg, rgba(0,212,255,.08), transparent); }
+  .dc-name { font-weight:700; font-size:14px; color:var(--cyan); }
+  .dc-name::before { content:"◆ "; font-size:11px; opacity:.8; }
+  .dc-badge { font-size:12px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead th { padding:9px 14px; text-align:center; white-space:nowrap; background:rgba(15,20,32,.6);
+    color:var(--muted); font-weight:600; font-size:12px; letter-spacing:1px; border-bottom:1px solid var(--border); }
+  thead th:first-child { text-align:left; }
+  tbody td { padding:9px 14px; text-align:center; white-space:nowrap; border-bottom:1px solid rgba(110,150,220,.06); transition:background .15s; }
+  tbody td:first-child { text-align:left; }
+  tbody tr:hover td { background:rgba(43,108,255,.06); }
+  tbody tr:last-child td { border-bottom:none; }
+  .item { color:var(--text); }
+  .val-num { font-family:"SF Mono","Consolas","Menlo",monospace; color:#cfe6ff; }
+  .val-txt { color:var(--green); font-weight:600; }
+  .val-empty { color:#4a5568; }
+  .val-badge { display:inline-block; padding:3px 12px; border-radius:20px; font-size:12px; font-weight:600; }
+  .b-on { background:rgba(39,224,160,.14); color:var(--green); border:1px solid rgba(39,224,160,.35); }
+  .b-off { background:rgba(255,179,64,.14); color:var(--amber); border:1px solid rgba(255,179,64,.35); }
+  .empty { padding:50px 20px; text-align:center; color:var(--muted); font-size:14px; }
+  .chart-body { padding:16px 20px 20px; }
+  .ax { fill:#6b7688; font-size:10px; font-family:"SF Mono","Consolas",monospace; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px 18px; padding:14px 20px 4px; }
+  .legend .lg { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+  .legend .lg i { width:12px; height:3px; border-radius:2px; }
+  .cell-alert { background:rgba(255,82,82,.16); }
+  .cell-alert .val-num, .cell-alert .val-txt { color:#ff6b6b; }
+  .cell-alert::before { content:"⚠ "; color:#ff6b6b; font-size:11px; }
+  .locate-btn { background:rgba(0,212,255,.12); color:#00d4ff; border:1px solid rgba(0,212,255,.32);
+    border-radius:5px; padding:2px 8px; font-size:11px; cursor:pointer; margin-left:6px; vertical-align:middle; }
+  .locate-btn:hover { background:rgba(0,212,255,.24); }
+  footer { margin-top:22px; text-align:center; color:#4a5568; font-size:12px; letter-spacing:1px; }
+</style>
+</head>
+<body>
+  <header class="head">
+    <div class="logo">变电设备检测数据<span class="dot">查询</span></div>
+    <div class="sub">Substation Inspection Data</div>
+  </header>
+
+  <div class="filters">
+    <div class="field"><label>设备名称</label><select id="targetSel"></select></div>
+    <div class="field"><label>时间范围</label><select id="rangeSel">
+      <option value="all">全部日期</option>
+      <option value="7d">最近 7 天</option>
+      <option value="30d">最近 30 天</option>
+      <option value="month_cur">本月</option>
+      <option value="month_prev">上月</option>
+      <option value="custom">自定义区间</option>
+    </select></div>
+    <div class="field" id="customRange" style="display:none">
+      <label>自定义区间</label>
+      <div class="range-inputs"><select id="customStart"></select><span>至</span><select id="customEnd"></select></div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="chartToggle"> 显示趋势图</label>
+    <div class="stat">设备 <b id="statDev">0</b>　检测项 <b id="statItem">0</b>　日期 <b id="statDate">0</b></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="t" id="cardTitle">全部设备</span><span class="hint" id="cardHint"></span></div>
+    <div class="card-body" id="tblWrap"></div>
+  </div>
+
+  <div class="card" id="chartCard" style="display:none">
+    <div class="card-head"><span class="t">数值趋势</span><span class="hint">按日期变化</span></div>
+    <div class="chart-body" id="chartWrap"></div>
+  </div>
+
+  <footer>变电设备检测台账 · 数据来源于「检测数据.xlsx」 · 每 3 秒自动刷新</footer>
+
+<script>
+(function(){
+  'use strict';
+  var DATA = { dates: [], targets: [] };
+  var selTarget = null, selRange = 'all';
+  var chartOn = false;
+  var COLORS = ['#00d4ff','#27e0a0','#ffb340','#ff6b6b','#b388ff','#4ea1ff','#ff8a80','#aed581'];
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function isNum(v){ return v !== '' && v !== null && !isNaN(parseFloat(v)) && /^[\d.\-]+$/.test(String(v)); }
+  function baseName(name){ return String(name).replace(/(A相|B相|C相)$/, ''); }
+  function phaseOf(name){ var m = String(name).match(/(A相|B相|C相)$/); return m ? m[1] : ''; }
+  function monthOf(d){ return parseInt(String(d).split('.')[0]); }
+  function filterDates(){
+    var dates = DATA.dates;
+    if (selRange === 'all') return dates;
+    if (selRange === '7d') return dates.slice(-7);
+    if (selRange === '30d') return dates.slice(-30);
+    if (selRange === 'month_cur') {
+      var m = monthOf(dates[dates.length - 1]);
+      return dates.filter(function(d){ return monthOf(d) === m; });
+    }
+    if (selRange === 'month_prev') {
+      var m2 = monthOf(dates[dates.length - 1]);
+      return dates.filter(function(d){ return monthOf(d) === m2 - 1; });
+    }
+    if (selRange === 'custom') {
+      var cs = document.getElementById('customStart').value;
+      var ce = document.getElementById('customEnd').value;
+      return dates.filter(function(d){ return (!cs || d >= cs) && (!ce || d <= ce); });
+    }
+    return dates;
+  }
+  function thresholdFor(tname, iname){ return (DATA.thresholds || {})[tname + '|' + iname] || null; }
+  function isAlert(tname, iname, v){
+    var th = thresholdFor(tname, iname);
+    if (!th) return false;
+    if (th.normal) return String(v) !== th.normal;
+    var n = parseFloat(v);
+    if (isNaN(n)) return false;
+    if (th.lower != null && n < th.lower) return true;
+    if (th.upper != null && n > th.upper) return true;
+    return false;
+  }
+  function locateIn360(name){
+    try { localStorage.setItem('locate_target', name); } catch(e){}
+    window.open('/?locate=1', '_blank');
+  }
+  function cellHtml(v){
+    if (v === '' || v === undefined || v === null) return '<span class="val-empty">—</span>';
+    var s = String(v);
+    if (s === '合位' || s === '合') return '<span class="val-badge b-on">合位</span>';
+    if (s === '分位' || s === '分') return '<span class="val-badge b-off">分位</span>';
+    if (isNum(s)) return '<span class="val-num">' + esc(s) + '</span>';
+    return '<span class="val-txt">' + esc(s) + '</span>';
+  }
+
+  function collectEntries(){
+    var groups = [], map = {};
+    DATA.targets.forEach(function(t){
+      if (selTarget && t.name !== selTarget) return;
+      var base = baseName(t.name);
+      if (!map[base]) { map[base] = { base: base, entries: [] }; groups.push(map[base]); }
+      t.items.forEach(function(it){
+        map[base].entries.push({ label: phaseOf(t.name) + it.name, item: it, fullName: t.name + it.name, target: t.name, itemName: it.name });
+      });
+    });
+    return groups;
+  }
+
+  function renderTable(){
+    var dates = filterDates();
+    var groups = collectEntries();
+    if (!groups.length) {
+      document.getElementById('tblWrap').innerHTML = '<div class="empty">暂无数据 · 请在「检测数据.xlsx」中补充</div>';
+    } else {
+      var html = '';
+      groups.forEach(function(g){
+        html += '<div class="dev-card">';
+        html += '<div class="dc-head"><span class="dc-name">' + esc(g.base) + '</span><span class="dc-badge">' + g.entries.length + ' 项</span></div>';
+        html += '<table><thead><tr><th>检测项目</th>';
+        dates.forEach(function(d){ html += '<th>' + esc(d) + '</th>'; });
+        html += '</tr></thead><tbody>';
+        g.entries.forEach(function(e){
+          html += '<tr><td class="item">' + esc(e.label) + ' <button class="locate-btn" data-name="' + esc(e.fullName) + '">定位</button></td>';
+          dates.forEach(function(d){
+            var found = null;
+            for (var i=0;i<e.item.values.length;i++){ if (e.item.values[i][0] === d){ found = e.item.values[i][1]; break; } }
+            var alert = isAlert(e.target, e.itemName, found);
+            html += '<td' + (alert ? ' class="cell-alert"' : '') + '>' + cellHtml(found) + '</td>';
+          });
+          html += '</tr>';
+        });
+        html += '</tbody></table></div>';
+      });
+      document.getElementById('tblWrap').innerHTML = html;
+    }
+    document.getElementById('cardTitle').textContent = selTarget || '全部设备';
+    document.getElementById('cardHint').textContent = dates.length === 1 ? ('当前日期：' + dates[0]) : (dates.length + ' 个日期');
+    document.getElementById('statDev').textContent = DATA.targets.length;
+    var all = DATA.targets.reduce(function(n,t){ return n + t.items.length; }, 0);
+    document.getElementById('statItem').textContent = selTarget ? (collectEntries()[0] ? collectEntries()[0].entries.length : 0) : all;
+    document.getElementById('statDate').textContent = DATA.dates.length;
+  }
+
+  function renderChart(){
+    var card = document.getElementById('chartCard');
+    var wrap = document.getElementById('chartWrap');
+    if (!chartOn) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    var dates = filterDates();
+    var series = [], allVals = [];
+    DATA.targets.forEach(function(t){
+      if (selTarget && t.name !== selTarget) return;
+      t.items.forEach(function(it){
+        var pts = dates.map(function(d){
+          var v = null;
+          for (var i=0;i<it.values.length;i++){ if (it.values[i][0] === d){ v = it.values[i][1]; break; } }
+          var n = parseFloat(v);
+          return isNaN(n) ? null : n;
+        });
+        if (pts.some(function(p){ return p !== null; })) {
+          series.push({ label: baseName(t.name) + '·' + phaseOf(t.name) + it.name, pts: pts, tname: t.name, iname: it.name });
+          pts.forEach(function(p){ if (p !== null) allVals.push(p); });
+        }
+      });
+    });
+    if (!series.length) { wrap.innerHTML = '<div class="empty">当前目标无数值型数据（无法绘制趋势图）</div>'; return; }
+    var W = 860, H = 300, ML = 64, MR = 20, MT = 20, MB = 40;
+    var iw = W - ML - MR, ih = H - MT - MB;
+    var min = Math.min.apply(null, allVals), max = Math.max.apply(null, allVals);
+    if (min === max) { min -= 1; max += 1; }
+    var pad = (max - min) * 0.12; min -= pad; max += pad;
+    var X = function(i){ return ML + (dates.length <= 1 ? iw/2 : iw * i / (dates.length - 1)); };
+    var Y = function(v){ return MT + ih * (1 - (v - min) / (max - min)); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">';
+    var ticks = 4;
+    for (var k=0;k<=ticks;k++){
+      var val = min + (max-min)*k/ticks, yy = Y(val);
+      svg += '<line x1="'+ML+'" y1="'+yy+'" x2="'+(W-MR)+'" y2="'+yy+'" stroke="rgba(110,150,220,.12)"/>';
+      svg += '<text x="'+(ML-8)+'" y="'+(yy+4)+'" text-anchor="end" class="ax">'+val.toFixed(2)+'</text>';
+    }
+    dates.forEach(function(d,i){
+      svg += '<text x="'+X(i)+'" y="'+(H-MB+20)+'" text-anchor="middle" class="ax">'+esc(d)+'</text>';
+    });
+    series.forEach(function(ser, si){
+      var color = COLORS[si % COLORS.length], d = '';
+      ser.pts.forEach(function(p, i){
+        if (p === null) return;
+        d += (d === '' ? 'M' : ' L') + X(i).toFixed(1) + ' ' + Y(p).toFixed(1);
+      });
+      svg += '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2"/>';
+      ser.pts.forEach(function(p, i){
+        if (p === null) return;
+        svg += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p).toFixed(1)+'" r="3" fill="'+color+'"/>';
+      });
+    });
+    series.forEach(function(ser, si){
+      var th = thresholdFor(ser.tname, ser.iname);
+      if (!th) return;
+      var color = COLORS[si % COLORS.length];
+      [th.lower, th.upper].forEach(function(lim){
+        if (lim == null) return;
+        var y = Y(lim);
+        if (y >= MT && y <= MT + ih) {
+          svg += '<line x1="'+ML+'" y1="'+y.toFixed(1)+'" x2="'+(W-MR)+'" y2="'+y.toFixed(1)+'" stroke="'+color+'" stroke-dasharray="6,4" opacity="0.7"/>';
+        }
+      });
+    });
+    svg += '</svg>';
+    var legend = '<div class="legend">';
+    series.forEach(function(ser, si){
+      legend += '<span class="lg"><i style="background:'+COLORS[si%COLORS.length]+'"></i>'+esc(ser.label)+'</span>';
+    });
+    legend += '</div>';
+    wrap.innerHTML = svg + legend;
+  }
+
+  function populateDateOptions(){
+    var cs = document.getElementById('customStart');
+    var ce = document.getElementById('customEnd');
+    var prevS = cs.value, prevE = ce.value;
+    cs.innerHTML = '<option value="">起始</option>';
+    ce.innerHTML = '<option value="">结束</option>';
+    DATA.dates.forEach(function(d){
+      var o1 = document.createElement('option'); o1.value = d; o1.textContent = d; cs.appendChild(o1);
+      var o2 = document.createElement('option'); o2.value = d; o2.textContent = d; ce.appendChild(o2);
+    });
+    if (prevS && DATA.dates.indexOf(prevS) >= 0) cs.value = prevS;
+    if (prevE && DATA.dates.indexOf(prevE) >= 0) ce.value = prevE;
+  }
+  document.getElementById('tblWrap').addEventListener('click', function(ev){
+    var el = ev.target;
+    if (el && el.classList && el.classList.contains('locate-btn')) {
+      locateIn360(el.getAttribute('data-name'));
+    }
+  });
+  function build(){
+    var ts = document.getElementById('targetSel');
+    ts.innerHTML = '<option value="">全部设备</option>';
+    DATA.targets.forEach(function(t){ var o = document.createElement('option'); o.value = t.name; o.textContent = t.name; ts.appendChild(o); });
+    ts.addEventListener('change', function(){ selTarget = ts.value || null; renderTable(); renderChart(); });
+    var rs = document.getElementById('rangeSel');
+    rs.addEventListener('change', function(){
+      selRange = rs.value;
+      document.getElementById('customRange').style.display = (selRange === 'custom') ? 'flex' : 'none';
+      renderTable(); renderChart();
+    });
+    document.getElementById('customStart').addEventListener('change', function(){ renderTable(); renderChart(); });
+    document.getElementById('customEnd').addEventListener('change', function(){ renderTable(); renderChart(); });
+    populateDateOptions();
+    document.getElementById('chartToggle').addEventListener('change', function(){ chartOn = this.checked; renderChart(); });
+    renderTable();
+    renderChart();
+  }
+
+  var lastFp = '';
+  var lastDate = null;
+  function refreshData(){
+    fetch('/api/data').then(function(r){ return r.json(); }).then(function(d){
+      var fp = JSON.stringify(d);
+      if (fp === lastFp) return;
+      lastFp = fp;
+      var prevTarget = selTarget;
+      DATA = d;
+      lastDate = DATA.dates.length ? DATA.dates[DATA.dates.length - 1] : null;
+      var ts = document.getElementById('targetSel');
+      ts.innerHTML = '<option value="">全部设备</option>';
+      DATA.targets.forEach(function(t){ var o = document.createElement('option'); o.value = t.name; o.textContent = t.name; ts.appendChild(o); });
+      if (prevTarget && DATA.targets.some(function(t){ return t.name === prevTarget; })) { ts.value = prevTarget; selTarget = prevTarget; }
+      else { selTarget = null; }
+      populateDateOptions();
+      renderTable();
+      renderChart();
+    });
+  }
+
+  fetch('/api/data').then(function(r){ return r.json(); }).then(function(d){
+      lastFp = JSON.stringify(d);
+      DATA = d;
+      lastDate = DATA.dates.length ? DATA.dates[DATA.dates.length - 1] : null;
+      build();
+      setInterval(refreshData, 3000);
+    })
+    .catch(function(){ document.getElementById('tblWrap').innerHTML = '<div class="empty">加载失败 · 请通过 server.py 启动</div>'; });
+})();
+</script>
+</body>
+</html>

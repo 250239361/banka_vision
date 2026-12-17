@@ -1,0 +1,14 @@
+# 核心依赖
+numpy>=1.24
+Pillow>=9.0
+
+# 视频读取（三者至少满足其一）
+opencv-python>=4.8
+
+# 图像处理增强（可选，缺失时自动降级为纯 numpy 实现）
+scikit-image>=0.20
+scipy>=1.10
+
+# 结果输出
+python-docx>=1.0
+openpyxl>=3.1
